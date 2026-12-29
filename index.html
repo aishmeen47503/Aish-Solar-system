@@ -1,0 +1,2788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Solar System Explorer &amp; Study Lab — 3D WebXR / VR</title>
+
+  <!-- Load A-Frame (WebXR / 3D framework) from the official CDN -->
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+
+  <style>
+    /* -------------------------------------------------------------------
+       GLOBAL STYLES
+       ------------------------------------------------------------------- */
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040612;
+      color: #eef3ff;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    /* Glass panel look reused by HUD, Info Card, Control Bar & Study Modes */
+    .glass {
+      background: rgba(9, 14, 34, 0.84);
+      border: 1px solid rgba(140, 175, 255, 0.36);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    /* -------------------------------------------------------------------
+       1. TOP-LEFT TITLE & QUICK CONTROLS HINT
+       ------------------------------------------------------------------- */
+    #top-badge {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      padding: 10px 15px;
+      border-radius: 14px;
+      user-select: none;
+    }
+
+    #top-badge h1 {
+      margin: 0;
+      font-size: 16px;
+      color: #ffd37a;
+      letter-spacing: 0.3px;
+    }
+
+    #top-badge p {
+      margin: 3px 0 0 0;
+      font-size: 11.5px;
+      color: #c2d1f4;
+    }
+
+    /* -------------------------------------------------------------------
+       2. BOTTOM SLEEK CONTROL BAR (Pause, Speed, Modes, Reset View)
+       ------------------------------------------------------------------- */
+    #control-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      user-select: none;
+    }
+
+    .bar-divider {
+      width: 1px;
+      height: 20px;
+      flex-shrink: 0;
+      background: rgba(150, 180, 255, 0.25);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(145, 180, 255, 0.38);
+      background: rgba(34, 54, 108, 0.65);
+      color: #f0f5ff;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(58, 92, 175, 0.85);
+      border-color: rgba(180, 208, 255, 0.7);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.active-mode {
+      background: linear-gradient(135deg, #f5b942, #e88e25);
+      color: #101528;
+      border-color: #ffe09a;
+    }
+
+    .ctrl-btn.paused {
+      background: rgba(214, 92, 68, 0.75);
+      border-color: rgba(255, 165, 145, 0.75);
+    }
+
+    .ctrl-btn.sound-on {
+      background: rgba(32, 138, 128, 0.78);
+      border-color: rgba(118, 245, 228, 0.78);
+      color: #effffc;
+    }
+
+    .mode-group {
+      display: flex;
+      gap: 5px;
+      background: rgba(15, 24, 56, 0.65);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid rgba(140, 175, 255, 0.2);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #d6e2ff;
+      padding: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .speed-control input[type="range"] {
+      width: 72px;
+      accent-color: #ffc857;
+      cursor: pointer;
+    }
+
+    #speed-readout {
+      min-width: 34px;
+      font-weight: 700;
+      color: #ffd37a;
+      text-align: right;
+    }
+
+    /* -------------------------------------------------------------------
+       3. HIGH-CONTRAST ALWAYS-ON-TOP INFO CARD OVERLAY (Desktop / Mobile)
+       ------------------------------------------------------------------- */
+    #info-panel {
+      position: fixed;
+      top: 50%;
+      right: 22px;
+      transform: translateY(-50%) scale(0.96);
+      width: 350px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      border-radius: 20px;
+      padding: 20px 22px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #info-panel.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(160, 190, 255, 0.22);
+    }
+
+    #info-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.25);
+      border: 2px solid rgba(255, 255, 255, 0.55);
+    }
+
+    .info-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #info-name {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    #info-subtitle {
+      margin: 3px 0 0 0;
+      font-size: 12px;
+      color: #9cb8ff;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      font-weight: 600;
+    }
+
+    .info-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: rgba(34, 52, 102, 0.55);
+      border: 1px solid rgba(145, 180, 255, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #9db8ff;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .fact-box {
+      background: rgba(255, 208, 112, 0.1);
+      border-left: 3px solid #ffd37a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+    }
+
+    .fact-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #ffd37a;
+      margin-bottom: 3px;
+    }
+
+    #info-fact {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #eef3ff;
+    }
+
+    .info-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    #info-sound-btn {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+      background: rgba(32, 138, 128, 0.65);
+      border-color: rgba(118, 245, 228, 0.65);
+    }
+
+    #info-sound-btn:hover {
+      background: rgba(42, 168, 155, 0.85);
+    }
+
+    #info-close-btn {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    /* Crisp transparent floating planet labels projected from 3D space (desktop/mobile) */
+    #planet-labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .planet-label {
+      position: fixed;
+      top: 0;
+      left: 0;
+      transform: translate(-50%, -100%);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.45px;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+      user-select: none;
+      pointer-events: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      will-change: transform, opacity;
+    }
+
+    .planet-label.sun-label {
+      font-size: 13px;
+      color: #ffe49c;
+    }
+
+    /* -------------------------------------------------------------------
+       4. SHARED STUDY OVERLAY BACKDROP (Flashcards & Quiz)
+       ------------------------------------------------------------------- */
+    .mode-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 28;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 96px 16px;
+      background: rgba(4, 7, 20, 0.56);
+      backdrop-filter: blur(4px);
+    }
+
+    .mode-overlay.open {
+      display: flex;
+    }
+
+    .study-shell {
+      width: 100%;
+      max-width: 600px;
+      border-radius: 24px;
+      padding: 24px 26px;
+    }
+
+    .study-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+
+    .study-header h2 {
+      margin: 0;
+      font-size: 20px;
+      color: #ffd37a;
+    }
+
+    .progress-pill {
+      background: rgba(40, 62, 120, 0.72);
+      border: 1px solid rgba(150, 185, 255, 0.35);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #e6eeff;
+      white-space: nowrap;
+    }
+
+    /* -------------------------------------------------------------------
+       5. FLASHCARDS MODE (3D Flippable Card)
+       ------------------------------------------------------------------- */
+    .flashcard-stage {
+      perspective: 1100px;
+      width: 100%;
+      height: 310px;
+      margin-bottom: 18px;
+      cursor: pointer;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flashcard-inner.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border: 2px solid rgba(150, 185, 255, 0.45);
+      background: linear-gradient(155deg, rgba(20, 32, 72, 0.96), rgba(10, 16, 38, 0.96));
+    }
+
+    .flashcard-front {
+      align-items: center;
+      text-align: center;
+    }
+
+    .flashcard-back {
+      transform: rotateY(180deg);
+      justify-content: space-between;
+      border-color: rgba(255, 211, 122, 0.65);
+    }
+
+    .fc-swatch {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      margin-bottom: 14px;
+      border: 3px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 0 26px rgba(120, 175, 255, 0.35);
+    }
+
+    #fc-front-name {
+      margin: 0 0 10px 0;
+      font-size: 32px;
+      color: #ffffff;
+    }
+
+    #fc-front-clue {
+      margin: 0 0 16px 0;
+      font-size: 16.5px;
+      line-height: 1.45;
+      color: #d6e4ff;
+      max-width: 440px;
+    }
+
+    .fc-hint {
+      font-size: 12px;
+      color: #93b2ff;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .fc-back-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .fc-back-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+
+    #fc-back-name {
+      margin: 0;
+      font-size: 22px;
+      color: #ffd37a;
+    }
+
+    .fc-stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 10px;
+    }
+
+    .fc-fact {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #f0f5ff;
+      background: rgba(255, 208, 112, 0.12);
+      border-left: 3px solid #ffd37a;
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin: 0;
+    }
+
+    .fc-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* -------------------------------------------------------------------
+       6. QUIZ MODE
+       ------------------------------------------------------------------- */
+    .quiz-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #quiz-question {
+      margin: 4px 0 18px 0;
+      font-size: 20px;
+      line-height: 1.4;
+      color: #ffffff;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .quiz-opt {
+      appearance: none;
+      border: 1.5px solid rgba(150, 185, 255, 0.4);
+      background: rgba(28, 46, 94, 0.72);
+      color: #f3f7ff;
+      padding: 13px 14px;
+      border-radius: 13px;
+      font-size: 14.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      background: rgba(48, 76, 148, 0.9);
+      border-color: rgba(190, 215, 255, 0.8);
+      transform: translateY(-1px);
+    }
+
+    .quiz-opt:disabled {
+      cursor: default;
+    }
+
+    .quiz-opt.correct {
+      background: rgba(26, 145, 86, 0.88);
+      border-color: #6ef5b0;
+      color: #ffffff;
+    }
+
+    .quiz-opt.wrong {
+      background: rgba(186, 52, 52, 0.88);
+      border-color: #ff9c9c;
+      color: #ffffff;
+    }
+
+    .quiz-opt.dimmed {
+      opacity: 0.55;
+    }
+
+    #quiz-feedback {
+      min-height: 52px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    #quiz-feedback.show {
+      display: block;
+    }
+
+    #quiz-feedback.good {
+      background: rgba(22, 130, 78, 0.28);
+      border: 1px solid rgba(110, 245, 176, 0.55);
+      color: #caffdf;
+    }
+
+    #quiz-feedback.bad {
+      background: rgba(190, 52, 52, 0.28);
+      border: 1px solid rgba(255, 155, 155, 0.55);
+      color: #ffd6d6;
+    }
+
+    .quiz-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    #quiz-results {
+      text-align: center;
+      padding: 10px 4px;
+      display: none;
+    }
+
+    #quiz-results.show {
+      display: block;
+    }
+
+    #quiz-grade-badge {
+      display: inline-block;
+      font-size: 44px;
+      font-weight: 800;
+      color: #ffd37a;
+      margin-bottom: 6px;
+    }
+
+    #quiz-final-score {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      color: #ffffff;
+    }
+
+    #quiz-final-message {
+      margin: 0 0 22px 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cfe0ff;
+    }
+
+    .quiz-result-btns {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* -------------------------------------------------------------------
+       7. MOBILE / SMALL SCREEN ADJUSTMENTS
+       ------------------------------------------------------------------- */
+    @media (max-width: 720px) {
+      #top-badge {
+        top: 10px;
+        left: 10px;
+        padding: 8px 12px;
+      }
+      #top-badge p {
+        display: none;
+      }
+      #info-panel {
+        top: auto;
+        bottom: 92px;
+        right: 50%;
+        transform: translateX(50%) scale(0.96);
+      }
+      #info-panel.visible {
+        transform: translateX(50%) scale(1);
+      }
+      #control-bar {
+        flex-wrap: wrap;
+        border-radius: 18px;
+        bottom: 10px;
+        gap: 6px;
+        padding: 8px 10px;
+      }
+      .bar-divider {
+        display: none;
+      }
+      .quiz-options {
+        grid-template-columns: 1fr;
+      }
+      .flashcard-stage {
+        height: 340px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top-left title & hint badge (hidden in VR mode) -->
+  <div id="top-badge" class="glass">
+    <h1>&#9728; Mini Solar System Lab</h1>
+    <p>Drag to look &bull; WASD to fly &bull; Hover or click a planet for facts</p>
+  </div>
+
+  <!-- Large, high-contrast, always-on-top Info Card (desktop/mobile) -->
+  <aside id="info-panel" class="glass" aria-live="polite">
+    <div class="info-header">
+      <div id="info-swatch"></div>
+      <div class="info-title-wrap">
+        <h2 id="info-name">Planet</h2>
+        <p id="info-subtitle">Orbit paused</p>
+      </div>
+    </div>
+
+    <div class="info-stats">
+      <div class="stat-box">
+        <div class="stat-label">Gravity</div>
+        <div class="stat-value" id="info-gravity">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Avg Temp</div>
+        <div class="stat-value" id="info-temp">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Distance from Sun</div>
+        <div class="stat-value" id="info-distance">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Moons</div>
+        <div class="stat-value" id="info-moons">-</div>
+      </div>
+    </div>
+
+    <div class="fact-box">
+      <div class="fact-label">Fun Fact</div>
+      <p id="info-fact">-</p>
+    </div>
+
+    <div class="info-actions">
+      <button id="info-sound-btn" class="ctrl-btn" type="button">&#128266; Play Sound</button>
+      <button id="info-close-btn" class="ctrl-btn" type="button">Close / Resume</button>
+    </div>
+  </aside>
+
+  <!-- Crisp transparent HTML labels projected above each planet (no white boxes!) -->
+  <div id="planet-labels-layer" aria-hidden="true"></div>
+
+  <!-- FLASHCARDS MODE OVERLAY -->
+  <section id="flashcards-overlay" class="mode-overlay" aria-label="Solar System Flashcards">
+    <div class="study-shell glass">
+      <div class="study-header">
+        <h2>&#127183; Space Flashcards</h2>
+        <span id="fc-counter" class="progress-pill">Card 1 / 9</span>
+      </div>
+
+      <div class="flashcard-stage" id="fc-stage" title="Click to flip card">
+        <div class="flashcard-inner" id="fc-inner">
+          <!-- FRONT -->
+          <div class="flashcard-face flashcard-front">
+            <div class="fc-swatch" id="fc-front-swatch"></div>
+            <h3 id="fc-front-name">Earth</h3>
+            <p id="fc-front-clue">What is my gravity and temperature?</p>
+            <span class="fc-hint">Tap card or press Flip &rarr;</span>
+          </div>
+
+          <!-- BACK -->
+          <div class="flashcard-face flashcard-back">
+            <div>
+              <div class="fc-back-title">
+                <div class="fc-back-dot" id="fc-back-dot"></div>
+                <h3 id="fc-back-name">Earth</h3>
+              </div>
+              <div class="fc-stats-grid">
+                <div class="stat-box">
+                  <div class="stat-label">Gravity</div>
+                  <div class="stat-value" id="fc-back-gravity">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Avg Temp</div>
+                  <div class="stat-value" id="fc-back-temp">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Distance</div>
+                  <div class="stat-value" id="fc-back-distance">-</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">Moons</div>
+                  <div class="stat-value" id="fc-back-moons">-</div>
+                </div>
+              </div>
+            </div>
+            <p class="fc-fact" id="fc-back-fact">-</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="fc-controls">
+        <button id="fc-prev-btn" class="ctrl-btn" type="button">&larr; Previous</button>
+        <button id="fc-flip-btn" class="ctrl-btn active-mode" type="button">Flip Card</button>
+        <button id="fc-next-btn" class="ctrl-btn" type="button">Next &rarr;</button>
+        <button id="fc-shuffle-btn" class="ctrl-btn" type="button">&#128256; Shuffle</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUIZ MODE OVERLAY -->
+  <section id="quiz-overlay" class="mode-overlay" aria-label="Solar System Quiz">
+    <div class="study-shell glass">
+      <div class="study-header">
+        <h2>&#129504; Solar System Quiz</h2>
+        <div class="quiz-meta">
+          <span id="quiz-score-pill" class="progress-pill">Score: 0 / 8</span>
+          <span id="quiz-progress-pill" class="progress-pill">Q 1 / 8</span>
+        </div>
+      </div>
+
+      <!-- Active Question View -->
+      <div id="quiz-play-area">
+        <h3 id="quiz-question">Loading question...</h3>
+        <div class="quiz-options" id="quiz-options"></div>
+        <div id="quiz-feedback"></div>
+        <div class="quiz-actions">
+          <button id="quiz-next-btn" class="ctrl-btn active-mode" type="button" style="display: none;">Next Question &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Final Results View -->
+      <div id="quiz-results">
+        <div id="quiz-grade-badge">A+</div>
+        <h3 id="quiz-final-score">You scored 8 / 8!</h3>
+        <p id="quiz-final-message">Out of this world!</p>
+        <div class="quiz-result-btns">
+          <button id="quiz-replay-btn" class="ctrl-btn active-mode" type="button">Play Again</button>
+          <button id="quiz-explore-btn" class="ctrl-btn" type="button">Back to 3D Solar System</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sleek bottom control dock (hidden in VR mode) -->
+  <nav id="control-bar" class="glass" aria-label="Solar System Controls">
+    <button id="toggle-all-btn" class="ctrl-btn" type="button">&#10074;&#10074; Pause</button>
+
+    <label class="speed-control" for="speed-slider">
+      <span>Speed</span>
+      <input id="speed-slider" type="range" min="0.2" max="3" step="0.1" value="1" />
+      <span id="speed-readout">1.0x</span>
+    </label>
+
+    <div class="bar-divider"></div>
+
+    <div class="mode-group">
+      <button id="mode-explore-btn" class="ctrl-btn active-mode" type="button">Explore</button>
+      <button id="mode-flashcards-btn" class="ctrl-btn" type="button">Flashcards</button>
+      <button id="mode-quiz-btn" class="ctrl-btn" type="button">Quiz</button>
+    </div>
+
+    <div class="bar-divider"></div>
+
+    <button id="sound-toggle-btn" class="ctrl-btn" type="button">&#128263; Sound: Off</button>
+    <button id="reset-view-btn" class="ctrl-btn" type="button">Reset View</button>
+  </nav>
+
+  <!-- =====================================================================
+       A-FRAME 3D / WebXR SCENE
+       ===================================================================== -->
+  <a-scene
+    id="solar-scene"
+    background="color: #040612"
+    renderer="antialias: true; colorManagement: true"
+    vr-mode-ui="enabled: true"
+  >
+    <!-- Deep space sky dome -->
+    <a-sky color="#040612" radius="190"></a-sky>
+
+    <!-- 1,400 crisp stars generated in JS -->
+    <a-entity id="starfield" starfield="count: 1400; minRadius: 55; maxRadius: 140"></a-entity>
+
+    <!-- Occasional shooting stars / comets streaking across the distant sky -->
+    <a-entity id="shooting-stars" shooting-stars></a-entity>
+
+    <!-- Warm bright ambient fill + Sun point light so planets pop vividly against space -->
+    <a-light type="ambient" color="#ffffff" intensity="1.15"></a-light>
+    <a-light type="point" position="0 0 0" color="#fff4d6" intensity="2.2" distance="100" decay="0.12"></a-light>
+
+    <!-- Solar System container filled by JavaScript -->
+    <a-entity id="solar-system"></a-entity>
+
+    <!-- Asteroid Belt between Mars (9.8) and Jupiter (12.8) -->
+    <a-entity id="asteroid-belt" asteroid-belt="count: 280; innerRadius: 10.95; outerRadius: 11.75"></a-entity>
+
+    <!-- VR-ONLY Floating 3D Info Card
+         Uses depthTest: false and high renderOrder so it NEVER clips behind planets or the Sun!
+         On desktop/mobile, the crisp HTML panel (#info-panel) is shown instead. -->
+    <a-entity id="vr-info-card" visible="false" face-camera>
+      <a-plane
+        id="vr-info-card-plane"
+        width="6.8"
+        height="3.9"
+        material="shader: flat; transparent: true; side: double; depthTest: false; depthWrite: false"
+      ></a-plane>
+    </a-entity>
+
+    <!-- Camera Rig: Slightly elevated and pulled back so all 8 orbits fit in view -->
+    <a-entity id="camera-rig" position="0 16.5 34.5">
+      <a-camera
+        id="main-camera"
+        fov="70"
+        look-controls="pointerLockEnabled: false"
+        wasd-controls="acceleration: 48; fly: true"
+      >
+        <!-- Mouse cursor on desktop; auto-switches to center gaze cursor inside VR -->
+        <a-entity
+          id="scene-cursor"
+          cursor="rayOrigin: mouse; fuse: false"
+          raycaster="objects: .clickable; far: 170"
+        ></a-entity>
+
+        <!-- Center ring reticle shown ONLY in VR mode -->
+        <a-ring
+          id="vr-reticle"
+          position="0 0 -1.4"
+          radius-inner="0.018"
+          radius-outer="0.032"
+          color="#ffd98a"
+          material="shader: flat; opacity: 0.92; transparent: true; depthTest: false"
+          visible="false"
+        ></a-ring>
+      </a-camera>
+    </a-entity>
+  </a-scene>
+
+  <!-- =====================================================================
+       JAVASCRIPT: SINGLE SOURCE OF TRUTH, 3D ENGINE, & STUDY MODES
+       Change any number or fact in CELESTIAL_BODIES and the 3D scene,
+       Info Cards, Flashcards, and Quiz ALL update automatically!
+       ===================================================================== -->
+  <script>
+    // ---------------------------------------------------------------------
+    // 1. SHARED SOLAR SYSTEM DATA (Sun + all 8 planets)
+    //    Edit colors, sizes, speeds, gravity, moons, or fun facts right here.
+    // ---------------------------------------------------------------------
+    const CELESTIAL_BODIES = [
+      {
+        id: "sun",
+        name: "The Sun",
+        label: "Sun",
+        isSun: true,
+        orderLabel: "Center Star",
+        color: "#ffae1a",
+        emissive: "#ff8c00",
+        accent: "#ffd86b",
+        radius: 2.35,
+        orbitRadius: 0,
+        orbitSpeed: 0,        // degrees per second (Sun stays at center)
+        spinSpeed: 8,         // gentle self-rotation
+        tilt: 7,
+        gravity: "274 m/s²",
+        temperature: "5,500 °C",
+        distance: "0 km (Center)",
+        moons: 0,
+        moonsText: "0 (8 planets!)",
+        clue: "I'm the blazing star that lights up all 8 planets. How strong is my gravity?",
+        fact: "More than 1 million Earths could fit inside the Sun!"
+      },
+      {
+        id: "mercury",
+        name: "Mercury",
+        label: "Mercury",
+        orderNumber: 1,
+        orderLabel: "1st Planet from Sun",
+        color: "#b8b0a6",
+        emissive: "#3b3630",
+        accent: "#ddd5cb",
+        radius: 0.36,
+        orbitRadius: 4.3,
+        orbitSpeed: 38,
+        spinSpeed: 10,
+        startAngle: 28,
+        tilt: 0.03,
+        gravity: "3.7 m/s²",
+        temperature: "167 °C",
+        distance: "58 million km",
+        moons: 0,
+        moonsText: "0",
+        clue: "I'm the closest planet to the Sun and zoom around it fastest. What is my gravity and temperature?",
+        fact: "A year on Mercury lasts only 88 Earth days!"
+      },
+      {
+        id: "venus",
+        name: "Venus",
+        label: "Venus",
+        orderNumber: 2,
+        orderLabel: "2nd Planet from Sun",
+        color: "#f2cf7e",
+        emissive: "#4f3c14",
+        accent: "#ffe7a8",
+        radius: 0.54,
+        orbitRadius: 6.0,
+        orbitSpeed: 26,
+        spinSpeed: -5,        // Negative means Venus spins backward!
+        startAngle: 145,
+        tilt: 177,
+        gravity: "8.87 m/s²",
+        temperature: "464 °C",
+        distance: "108 million km",
+        moons: 0,
+        moonsText: "0",
+        clue: "I'm Earth's cloudy neighbor that spins backward. Why am I the hottest planet?",
+        fact: "Venus spins backward and is the hottest planet in our solar system!"
+      },
+      {
+        id: "earth",
+        name: "Earth",
+        label: "Earth",
+        orderNumber: 3,
+        orderLabel: "3rd Planet from Sun",
+        color: "#2d8cff",
+        emissive: "#0d3866",
+        accent: "#5cd0ff",
+        radius: 0.58,
+        orbitRadius: 7.9,
+        orbitSpeed: 19,
+        spinSpeed: 35,
+        startAngle: 315,
+        tilt: 23.4,
+        hasMoon: true,
+        gravity: "9.81 m/s²",
+        temperature: "15 °C",
+        distance: "150 million km",
+        moons: 1,
+        moonsText: "1",
+        clue: "I'm the 3rd planet from the Sun and our home. What are my gravity, temperature, and moon count?",
+        fact: "Earth is the only known planet with liquid water oceans and life."
+      },
+      {
+        id: "mars",
+        name: "Mars",
+        label: "Mars",
+        orderNumber: 4,
+        orderLabel: "4th Planet from Sun",
+        color: "#e0552b",
+        emissive: "#4f1708",
+        accent: "#ff865e",
+        radius: 0.45,
+        orbitRadius: 9.8,
+        orbitSpeed: 14,
+        spinSpeed: 32,
+        startAngle: 62,
+        tilt: 25.2,
+        gravity: "3.72 m/s²",
+        temperature: "-65 °C",
+        distance: "228 million km",
+        moons: 2,
+        moonsText: "2",
+        clue: "Why am I known as the Red Planet, and how many moons orbit me?",
+        fact: "Mars has rusty iron dust and Olympus Mons, the tallest volcano in our solar system!"
+      },
+      {
+        id: "jupiter",
+        name: "Jupiter",
+        label: "Jupiter",
+        orderNumber: 5,
+        orderLabel: "5th Planet from Sun",
+        color: "#e89c4d",
+        emissive: "#4a290b",
+        accent: "#ffc98a",
+        radius: 1.25,
+        orbitRadius: 12.9,
+        orbitSpeed: 9.2,
+        spinSpeed: 55,
+        startAngle: 205,
+        tilt: 3.1,
+        gravity: "24.79 m/s²",
+        temperature: "-110 °C",
+        distance: "778 million km",
+        moons: 95,
+        moonsText: "95",
+        clue: "I'm the largest planet with a giant swirling storm. What is my gravity and how many moons do I have?",
+        fact: "Jupiter's Great Red Spot is a giant storm bigger than Earth!"
+      },
+      {
+        id: "saturn",
+        name: "Saturn",
+        label: "Saturn",
+        orderNumber: 6,
+        orderLabel: "6th Planet from Sun",
+        color: "#f2d68a",
+        emissive: "#4a3d18",
+        accent: "#ffebad",
+        radius: 1.02,
+        orbitRadius: 16.5,
+        orbitSpeed: 6.5,
+        spinSpeed: 46,
+        startAngle: 332,
+        tilt: 26.7,
+        rings: {
+          inner: 1.38,
+          outer: 2.28,
+          color: "#ebd399",
+          opacity: 0.88,
+          multiBand: true
+        },
+        gravity: "10.44 m/s²",
+        temperature: "-140 °C",
+        distance: "1.4 billion km",
+        moons: 146,
+        moonsText: "146",
+        clue: "I'm famous for my dazzling icy rings. How many moons orbit me and how cold am I?",
+        fact: "Saturn's bright rings are made of billions of chunks of ice and rock!"
+      },
+      {
+        id: "uranus",
+        name: "Uranus",
+        label: "Uranus",
+        orderNumber: 7,
+        orderLabel: "7th Planet from Sun",
+        color: "#3fe0f5",
+        emissive: "#0d4a57",
+        accent: "#91f3ff",
+        radius: 0.72,
+        orbitRadius: 19.8,
+        orbitSpeed: 4.8,
+        spinSpeed: -30,
+        startAngle: 112,
+        tilt: 97.8,
+        rings: {
+          inner: 0.98,
+          outer: 1.24,
+          color: "#a8f4ff",
+          opacity: 0.52,
+          multiBand: false
+        },
+        gravity: "8.69 m/s²",
+        temperature: "-195 °C",
+        distance: "2.9 billion km",
+        moons: 28,
+        moonsText: "28",
+        clue: "I'm an icy blue planet that spins on its side! What are my key stats?",
+        fact: "Uranus spins sideways, rolling around the Sun like a giant ball!"
+      },
+      {
+        id: "neptune",
+        name: "Neptune",
+        label: "Neptune",
+        orderNumber: 8,
+        orderLabel: "8th Planet from Sun",
+        color: "#2c5eff",
+        emissive: "#0b1c66",
+        accent: "#759bff",
+        radius: 0.68,
+        orbitRadius: 22.8,
+        orbitSpeed: 3.6,
+        spinSpeed: 34,
+        startAngle: 252,
+        tilt: 28.3,
+        gravity: "11.15 m/s²",
+        temperature: "-200 °C",
+        distance: "4.5 billion km",
+        moons: 16,
+        moonsText: "16",
+        clue: "I'm the farthest, darkest-blue planet with supersonic winds. What is my gravity and temperature?",
+        fact: "Neptune has the fastest winds in the solar system—over 2,000 km/h!"
+      }
+    ];
+
+    // Quick helper to look up a planet by its id (used by Quiz mode)
+    const getBody = (id) => CELESTIAL_BODIES.find((b) => b.id === id);
+
+    // Shared animation state controlled by the bottom bar
+    const solarState = {
+      allPaused: false,       // Global Pause / Resume All button
+      speedMultiplier: 1.0,   // Speed slider (0.2x to 3.0x)
+      activeMode: "explore"   // "explore" | "flashcards" | "quiz"
+    };
+
+    // ---------------------------------------------------------------------
+    // 2. CUSTOM A-FRAME COMPONENTS
+    // ---------------------------------------------------------------------
+
+    // A) Starfield: Renders 1,400 crisp stars in one super-fast layer
+    AFRAME.registerComponent("starfield", {
+      schema: {
+        count: { type: "int", default: 1200 },
+        minRadius: { type: "number", default: 55 },
+        maxRadius: { type: "number", default: 140 }
+      },
+      init: function () {
+        const count = this.data.count;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const palette = [
+          new THREE.Color("#ffffff"),
+          new THREE.Color("#e8f0ff"),
+          new THREE.Color("#cfe0ff"),
+          new THREE.Color("#fff4d6")
+        ];
+
+        for (let i = 0; i < count; i++) {
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * 2.0 * Math.PI;
+          const phi = Math.acos(2.0 * v - 1.0);
+          const r = this.data.minRadius + Math.random() * (this.data.maxRadius - this.data.minRadius);
+
+          positions[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.cos(phi);
+          positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          const c = palette[Math.floor(Math.random() * palette.length)];
+          const brightness = 0.55 + Math.random() * 0.45;
+          colors[i * 3]     = c.r * brightness;
+          colors[i * 3 + 1] = c.g * brightness;
+          colors[i * 3 + 2] = c.b * brightness;
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+        // Soft glowing dot sprite so stars look round instead of square
+        const dot = document.createElement("canvas");
+        dot.width = 64;
+        dot.height = 64;
+        const ctx = dot.getContext("2d");
+        const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        grad.addColorStop(0, "rgba(255,255,255,1)");
+        grad.addColorStop(0.35, "rgba(255,255,255,0.85)");
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+
+        const material = new THREE.PointsMaterial({
+          size: 0.64,
+          map: new THREE.CanvasTexture(dot),
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false
+        });
+
+        this.el.setObject3D("mesh", new THREE.Points(geometry, material));
+      }
+    });
+
+    // B) Asteroid Belt: 280 tiny rocky asteroids orbiting between Mars & Jupiter
+    //    Uses InstancedMesh so all 280 rocks draw in ONE fast GPU call!
+    AFRAME.registerComponent("asteroid-belt", {
+      schema: {
+        count: { type: "int", default: 280 },
+        innerRadius: { type: "number", default: 10.95 },
+        outerRadius: { type: "number", default: 11.75 }
+      },
+      init: function () {
+        const count = this.data.count;
+        const geometry = new THREE.DodecahedronGeometry(1, 0);
+        const material = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.95,
+          metalness: 0.08
+        });
+
+        const mesh = new THREE.InstancedMesh(geometry, material, count);
+        const dummy = new THREE.Object3D();
+        const color = new THREE.Color();
+
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const r = this.data.innerRadius + Math.random() * (this.data.outerRadius - this.data.innerRadius);
+          const y = (Math.random() - 0.5) * 0.55;
+
+          dummy.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+          dummy.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+
+          // Slightly lumpy potato-like rock sizes
+          const baseScale = 0.032 + Math.random() * 0.055;
+          dummy.scale.set(
+            baseScale * (0.7 + Math.random() * 0.8),
+            baseScale * (0.6 + Math.random() * 0.7),
+            baseScale * (0.7 + Math.random() * 0.8)
+          );
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+
+          // Rocky gray-brown shade variation
+          const shade = 0.45 + Math.random() * 0.35;
+          color.setRGB(shade * 1.05, shade * 0.98, shade * 0.9);
+          mesh.setColorAt(i, color);
+        }
+
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        this.el.setObject3D("mesh", mesh);
+      },
+      tick: function (time, deltaTime) {
+        if (solarState.allPaused) return;
+        const dt = Math.min(deltaTime || 0, 100) / 1000;
+        // Slowly drift the asteroid belt around the Sun
+        this.el.object3D.rotation.y += THREE.MathUtils.degToRad(3.2 * solarState.speedMultiplier * dt);
+      }
+    });
+
+    // C) Planet Orbit & Spin: Respects BOTH single-planet pause & global pause/speed
+    AFRAME.registerComponent("planet-orbit", {
+      schema: {
+        orbitRadius: { type: "number", default: 0 },
+        orbitSpeed: { type: "number", default: 0 },
+        spinSpeed: { type: "number", default: 10 },
+        startAngle: { type: "number", default: 0 }
+      },
+      init: function () {
+        this.angle = this.data.startAngle;
+        this.paused = false; // Individual hover/click pause
+        this.spinEl = this.el.querySelector(".spin-target");
+        this.updatePosition();
+      },
+      updatePosition: function () {
+        if (this.data.orbitRadius <= 0) return;
+        const rad = THREE.MathUtils.degToRad(this.angle);
+        this.el.object3D.position.set(
+          Math.cos(rad) * this.data.orbitRadius,
+          0,
+          Math.sin(rad) * this.data.orbitRadius
+        );
+      },
+      tick: function (time, deltaTime) {
+        const dt = Math.min(deltaTime || 0, 100) / 1000;
+        const scaledDt = dt * solarState.speedMultiplier;
+
+        // Orbit stops when either this planet OR "Pause All" is paused
+        if (!this.paused && !solarState.allPaused && this.data.orbitRadius > 0) {
+          this.angle = (this.angle + this.data.orbitSpeed * scaledDt) % 360;
+          this.updatePosition();
+        }
+
+        // Gentle self-rotation continues unless "Pause All" is active
+        if (!solarState.allPaused && this.spinEl) {
+          this.spinEl.object3D.rotation.y += THREE.MathUtils.degToRad(this.data.spinSpeed * scaledDt);
+        }
+      }
+    });
+
+    // D) Simple Moon Orbit: Orbits around Earth and follows Pause All & Speed Slider
+    AFRAME.registerComponent("moon-orbit", {
+      schema: {
+        speed: { type: "number", default: 56 }
+      },
+      tick: function (time, deltaTime) {
+        if (solarState.allPaused) return;
+        const dt = Math.min(deltaTime || 0, 100) / 1000;
+        this.el.object3D.rotation.y += THREE.MathUtils.degToRad(this.data.speed * solarState.speedMultiplier * dt);
+      }
+    });
+
+    // E) Face Camera: Keeps floating labels, highlight rings, and VR info cards
+    //    always turned toward the user
+    AFRAME.registerComponent("face-camera", {
+      init: function () {
+        this.camPos = new THREE.Vector3();
+      },
+      tick: function () {
+        if (!this.el.getAttribute("visible")) return;
+        const camera = this.el.sceneEl.camera;
+        if (!camera) return;
+        camera.getWorldPosition(this.camPos);
+        this.el.object3D.lookAt(this.camPos);
+      }
+    });
+
+    // F) Shooting Stars / Comets: Streaks soft glowing comets across distant space
+    //    every few seconds using a tiny reusable pool of 3 comets
+    AFRAME.registerComponent("shooting-stars", {
+      init: function () {
+        this.comets = [];
+        this.nextSpawn = 1.6; // seconds until the first shooting star appears
+
+        // Build a soft glowing tail texture
+        // (In Three.js ConeGeometry, canvas bottom = base at the head, top = pointy tip)
+        const tailCanvas = document.createElement("canvas");
+        tailCanvas.width = 64;
+        tailCanvas.height = 256;
+        const ctx = tailCanvas.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "rgba(110, 175, 255, 0)");
+        grad.addColorStop(0.75, "rgba(170, 225, 255, 0.65)");
+        grad.addColorStop(1, "rgba(255, 255, 255, 0.95)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 256);
+
+        const tailTex = new THREE.CanvasTexture(tailCanvas);
+        const headGeo = new THREE.SphereGeometry(0.22, 8, 8);
+        const tailGeo = new THREE.ConeGeometry(0.18, 1, 6);
+        // Flip cone so wide base sits at the head (0,0,0) and pointy tip trails behind (-Z)
+        tailGeo.rotateX(Math.PI);
+        tailGeo.translate(0, -0.5, 0);
+        tailGeo.rotateX(Math.PI / 2);
+
+        const root = new THREE.Group();
+        for (let i = 0; i < 3; i++) {
+          const group = new THREE.Group();
+          group.visible = false;
+
+          const headMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+          const tailMat = new THREE.MeshBasicMaterial({
+            map: tailTex,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide
+          });
+
+          const head = new THREE.Mesh(headGeo, headMat);
+          const tail = new THREE.Mesh(tailGeo, tailMat);
+          group.add(head);
+          group.add(tail);
+          root.add(group);
+
+          this.comets.push({
+            group,
+            headMat,
+            tailMat,
+            tail,
+            active: false,
+            age: 0,
+            duration: 1.4,
+            start: new THREE.Vector3(),
+            dir: new THREE.Vector3(),
+            speed: 38
+          });
+        }
+        this.el.setObject3D("mesh", root);
+        this.target = new THREE.Vector3();
+      },
+      spawnComet: function () {
+        const comet = this.comets.find((c) => !c.active);
+        if (!comet) return;
+
+        // Place start point far out in the starry dome, mostly in front/above the view
+        const angle = Math.PI * (0.15 + Math.random() * 0.7);
+        const dist = 72 + Math.random() * 35;
+        comet.start.set(
+          Math.cos(angle) * dist * (Math.random() > 0.5 ? 1 : -1),
+          14 + Math.random() * 32,
+          -42 - Math.random() * 48
+        );
+
+        // Aim diagonally across the sky
+        const dx = (comet.start.x > 0 ? -1 : 1) * (0.75 + Math.random() * 0.35);
+        const dy = -0.25 - Math.random() * 0.32;
+        const dz = (Math.random() - 0.5) * 0.28;
+        comet.dir.set(dx, dy, dz).normalize();
+
+        comet.speed = 36 + Math.random() * 24;
+        comet.duration = 1.15 + Math.random() * 0.65;
+        comet.age = 0;
+        comet.active = true;
+        comet.tail.scale.set(1, 1, 7.5 + Math.random() * 6.5);
+        comet.group.position.copy(comet.start);
+        this.target.copy(comet.start).add(comet.dir);
+        comet.group.lookAt(this.target);
+        comet.group.visible = true;
+      },
+      tick: function (time, deltaTime) {
+        const dt = Math.min(deltaTime || 0, 100) / 1000;
+
+        this.nextSpawn -= dt;
+        if (this.nextSpawn <= 0) {
+          this.spawnComet();
+          // Wait 3.2 to 7.2 seconds before the next shooting star
+          this.nextSpawn = 3.2 + Math.random() * 4.0;
+        }
+
+        for (const comet of this.comets) {
+          if (!comet.active) continue;
+          comet.age += dt;
+          const progress = comet.age / comet.duration;
+
+          if (progress >= 1) {
+            comet.active = false;
+            comet.group.visible = false;
+            continue;
+          }
+
+          // Move forward and gently fade in then out
+          comet.group.position.addScaledVector(comet.dir, comet.speed * dt);
+          const fade = Math.sin(progress * Math.PI);
+          comet.headMat.opacity = fade * 0.95;
+          comet.tailMat.opacity = fade * 0.72;
+        }
+      }
+    });
+
+    // ---------------------------------------------------------------------
+    // 2B. BUILT-IN WEB AUDIO API SOUND ENGINE (ZERO EXTERNAL MP3 FILES!)
+    //     Creates gentle cosmic drones, sci-fi chimes, whooshes, and quiz
+    //     dings directly with math + browser oscillators!
+    // ---------------------------------------------------------------------
+    const SpaceAudio = {
+      ctx: null,           // Browser AudioContext (created only after user clicks)
+      ambientGain: null,   // Controls the volume of the soft background hum
+      enabled: false,      // Starts OFF to respect browser autoplay rules
+      lastChimeAt: 0,      // Prevents spamming chimes when sweeping the mouse fast
+
+      // Start the audio engine the first time the user turns Sound ON
+      init: function () {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+
+        // Build a very soft, relaxing cosmic ambient drone using two low notes
+        this.ambientGain = this.ctx.createGain();
+        this.ambientGain.gain.value = 0;
+
+        // Low-pass filter softens the sound so it feels warm and spacey
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 155;
+
+        // Gentle "breathing" wobble (LFO) slowly opens and closes the filter
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        lfo.frequency.value = 0.08;
+        lfoGain.gain.value = 38;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start();
+
+        // Two harmonic drone notes (A1 = 55 Hz and E2 = 82.4 Hz)
+        [55, 82.41].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = i === 0 ? "sine" : "triangle";
+          osc.frequency.value = freq;
+          osc.detune.value = i === 0 ? -4 : 5;
+          const noteGain = this.ctx.createGain();
+          noteGain.gain.value = i === 0 ? 0.65 : 0.25;
+          osc.connect(noteGain);
+          noteGain.connect(filter);
+          osc.start();
+        });
+
+        filter.connect(this.ambientGain);
+        this.ambientGain.connect(this.ctx.destination);
+      },
+
+      // Turn sound ON or OFF and smoothly fade the ambient drone
+      enable: function () {
+        this.init();
+        if (!this.ctx) return false;
+        if (this.ctx.state === "suspended") this.ctx.resume();
+        if (!this.enabled) {
+          this.enabled = true;
+          const now = this.ctx.currentTime;
+          this.ambientGain.gain.setTargetAtTime(0.05, now, 0.55);
+        }
+        return true;
+      },
+
+      toggle: function () {
+        this.init();
+        if (!this.ctx) return false;
+        if (this.ctx.state === "suspended") this.ctx.resume();
+
+        this.enabled = !this.enabled;
+        const now = this.ctx.currentTime;
+        // Fade gently to avoid any popping sound
+        this.ambientGain.gain.setTargetAtTime(this.enabled ? 0.05 : 0, now, this.enabled ? 0.5 : 0.15);
+
+        if (this.enabled) {
+          this.playTone(523.25, 0.18, "sine", 0.06, 0);
+          this.playTone(783.99, 0.26, "sine", 0.05, 0.06);
+        }
+        return this.enabled;
+      },
+
+      // Helper to play a smooth noise burst shaped by a filter sweep
+      playFilteredNoise: function (duration, filterType, startFreq, endFreq, q, volume, delay) {
+        if (!this.enabled || !this.ctx) return;
+        const sampleCount = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) data[i] = Math.random() * 2 - 1;
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = filterType;
+        const start = this.ctx.currentTime + (delay || 0);
+        filter.frequency.setValueAtTime(startFreq, start);
+        filter.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+        filter.Q.value = q;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(volume, start + duration * 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(start);
+        noise.stop(start + duration + 0.02);
+      },
+
+      // Small helper that plays one smooth musical note (oscillator + fade-out)
+      playTone: function (freq, duration, type, volume, delay, endFreq) {
+        if (!this.enabled || !this.ctx) return;
+        const start = this.ctx.currentTime + (delay || 0);
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type || "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.04);
+      },
+
+      // Unique sci-fi / space-sonification sound for the Sun and every single planet!
+      playPlanetChime: function (body, isClick) {
+        if (!this.enabled || !this.ctx) return;
+        const nowMs = performance.now();
+        if (!isClick && nowMs - this.lastChimeAt < 110) return;
+        this.lastChimeAt = nowMs;
+
+        const scale = isClick ? 1.0 : 0.6;
+        switch (body.id) {
+          case "sun":
+            // Deep warm low-frequency solar rumble/hum
+            this.playTone(55, 0.95, "sawtooth", 0.032 * scale, 0, 52);
+            this.playTone(82.4, 0.9, "triangle", 0.048 * scale, 0);
+            this.playFilteredNoise(0.95, "lowpass", 190, 95, 1.4, 0.055 * scale, 0);
+            break;
+          case "mercury":
+            // Crisp high crystalline metallic shimmer
+            this.playTone(1174.66, 0.38, "sine", 0.055 * scale, 0);
+            this.playTone(1760.0, 0.42, "triangle", 0.04 * scale, 0.03);
+            this.playTone(2349.32, 0.34, "sine", 0.03 * scale, 0.07);
+            break;
+          case "venus":
+            // Thick sweeping low-mid atmospheric wind tone
+            this.playFilteredNoise(0.75, "bandpass", 240, 620, 2.2, 0.065 * scale, 0);
+            this.playTone(196.0, 0.65, "sine", 0.05 * scale, 0.05, 174.6);
+            break;
+          case "earth":
+            // Warm harmonic major chord chime (C-E-G-C)
+            this.playTone(261.63, 0.65, "sine", 0.055 * scale, 0);
+            this.playTone(329.63, 0.62, "sine", 0.048 * scale, 0.06);
+            this.playTone(392.0, 0.62, "sine", 0.046 * scale, 0.12);
+            this.playTone(523.25, 0.72, "triangle", 0.038 * scale, 0.18);
+            break;
+          case "mars":
+            // Subtle dusty low breeze with soft pulse
+            this.playFilteredNoise(0.65, "lowpass", 480, 210, 1.5, 0.055 * scale, 0);
+            this.playTone(146.83, 0.24, "triangle", 0.055 * scale, 0.04);
+            this.playTone(146.83, 0.28, "triangle", 0.045 * scale, 0.28);
+            break;
+          case "jupiter": {
+            // Deep resonant bass hum with gentle modulation
+            const dur = isClick ? 0.95 : 0.6;
+            const osc = this.ctx.createOscillator();
+            const lfo = this.ctx.createOscillator();
+            const lfoG = this.ctx.createGain();
+            const g = this.ctx.createGain();
+            const t = this.ctx.currentTime;
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(65.41, t);
+            lfo.frequency.value = 5.5;
+            lfoG.gain.value = 6.5;
+            lfo.connect(lfoG);
+            lfoG.connect(osc.frequency);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.11 * scale, t + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(t); lfo.start(t);
+            osc.stop(t + dur + 0.04); lfo.stop(t + dur + 0.04);
+            this.playTone(98.0, dur * 0.9, "sine", 0.05 * scale, 0);
+            break;
+          }
+          case "saturn":
+            // Eerie ethereal shimmering dual-tone hum (detuned fifth)
+            this.playTone(293.66, 0.88, "sine", 0.055 * scale, 0);
+            this.playTone(296.5, 0.88, "sine", 0.04 * scale, 0);
+            this.playTone(440.5, 0.85, "triangle", 0.036 * scale, 0.06);
+            break;
+          case "uranus":
+            // Airy high-pitched ice-wind whistle
+            this.playFilteredNoise(0.75, "bandpass", 1350, 2150, 5.5, 0.048 * scale, 0);
+            this.playTone(987.77, 0.55, "sine", 0.035 * scale, 0.08, 1108.7);
+            break;
+          case "neptune":
+            // Deep mysterious watery sonar-like pulse
+            this.playTone(73.42, 0.8, "sine", 0.065 * scale, 0);
+            this.playTone(220.0, 0.34, "sine", 0.06 * scale, 0, 214);
+            this.playTone(220.0, 0.38, "sine", 0.03 * scale, 0.32, 212);
+            break;
+        }
+      },
+
+      // Subtle filtered white-noise "whoosh" for flipping flashcards & switching modes
+      playWhoosh: function () {
+        if (!this.enabled || !this.ctx) return;
+        const duration = 0.17;
+        const sampleCount = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        const now = this.ctx.currentTime;
+        filter.frequency.setValueAtTime(360, now);
+        filter.frequency.exponentialRampToValueAtTime(1450, now + duration * 0.55);
+        filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+        filter.Q.value = 1.6;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      },
+
+      // Cheerful rising ding for a right quiz answer
+      playCorrect: function () {
+        this.playTone(523.25, 0.18, "sine", 0.08, 0);     // C5
+        this.playTone(659.25, 0.18, "sine", 0.08, 0.08);  // E5
+        this.playTone(783.99, 0.34, "sine", 0.09, 0.16);  // G5
+      },
+
+      // Soft low two-note tone for a wrong quiz answer (friendly, not harsh!)
+      playWrong: function () {
+        this.playTone(235, 0.18, "triangle", 0.065, 0);
+        this.playTone(185, 0.28, "triangle", 0.065, 0.12);
+      }
+    };
+
+    // ---------------------------------------------------------------------
+    // 3. PROCEDURAL PLANET TEXTURES (ZERO EXTERNAL IMAGE FILES!)
+    // ---------------------------------------------------------------------
+    function createPlanetTexture(body) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = body.color;
+      ctx.fillRect(0, 0, 512, 256);
+
+      if (body.id === "sun") {
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "#ffcf50");
+        grad.addColorStop(0.5, "#ff991f");
+        grad.addColorStop(1, "#ffd45c");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+        for (let i = 0; i < 65; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,240,150,0.35)" : "rgba(255,100,15,0.28)";
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * 512, Math.random() * 256, 12 + Math.random() * 28, 6 + Math.random() * 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (body.id === "mercury") {
+        for (let i = 0; i < 48; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(90,82,76,0.45)" : "rgba(205,196,188,0.26)";
+          ctx.beginPath();
+          ctx.arc(Math.random() * 512, Math.random() * 256, 4 + Math.random() * 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (body.id === "venus") {
+        ["#edd08e", "#d4a65e", "#f5deaa", "#c8964e", "#e9c67e"].forEach((c, idx) => {
+          ctx.fillStyle = c;
+          ctx.globalAlpha = 0.5;
+          ctx.fillRect(0, idx * 52, 512, 42);
+        });
+        ctx.globalAlpha = 1;
+      } else if (body.id === "earth") {
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "#5ea8ff");
+        grad.addColorStop(0.5, "#1f6fe5");
+        grad.addColorStop(1, "#5ea8ff");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.fillStyle = "#3ba55d";
+        [[110,95,42,28],[135,145,24,34],[250,88,38,22],[265,132,30,32],[355,92,58,28],[410,165,28,18]].forEach(([x,y,rx,ry]) => {
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, Math.random() * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.fillRect(0, 0, 512, 18);
+        ctx.fillRect(0, 238, 512, 18);
+        ctx.fillStyle = "rgba(255,255,255,0.35)";
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * 512, 30 + Math.random() * 196, 22 + Math.random() * 32, 6 + Math.random() * 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (body.id === "mars") {
+        for (let i = 0; i < 36; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(145,48,26,0.42)" : "rgba(240,130,88,0.3)";
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * 512, Math.random() * 256, 12 + Math.random() * 32, 8 + Math.random() * 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "rgba(255,240,230,0.72)";
+        ctx.fillRect(0, 0, 512, 10);
+        ctx.fillRect(0, 246, 512, 10);
+      } else if (body.id === "jupiter") {
+        [
+          [0,22,"#b88a60"],[22,26,"#ecd2ab"],[48,30,"#c78552"],[78,24,"#f4e1c2"],
+          [102,28,"#b56c42"],[130,26,"#ebd0a6"],[156,28,"#c98b5a"],[184,24,"#f0d7b1"],
+          [208,26,"#b68055"],[234,22,"#e5c596"]
+        ].forEach(([y, h, col]) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(0, y, 512, h);
+        });
+        // Iconic Great Red Spot
+        ctx.fillStyle = "#c95335";
+        ctx.beginPath();
+        ctx.ellipse(320, 152, 34, 18, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e88463";
+        ctx.beginPath();
+        ctx.ellipse(320, 152, 20, 9, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (body.id === "saturn") {
+        [
+          [0,32,"#cdb57c"],[32,30,"#eed79e"],[62,32,"#d8ba7d"],[94,34,"#f4e2b3"],
+          [128,32,"#d1b171"],[160,36,"#edd59c"],[196,30,"#d6b97d"],[226,30,"#bfa26a"]
+        ].forEach(([y, h, col]) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(0, y, 512, h);
+        });
+      } else if (body.id === "uranus") {
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "#a8eef9");
+        grad.addColorStop(0.5, "#69c9e0");
+        grad.addColorStop(1, "#9be6f5");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+      } else if (body.id === "neptune") {
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, "#4c74f0");
+        grad.addColorStop(0.45, "#2343bd");
+        grad.addColorStop(0.65, "#365ee0");
+        grad.addColorStop(1, "#1e37a3");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.fillStyle = "rgba(180,210,255,0.35)";
+        ctx.fillRect(60, 92, 130, 8);
+        ctx.fillRect(280, 155, 160, 7);
+      }
+
+      // Return a PNG data URL so A-Frame loads the texture natively with zero race conditions!
+      return canvas.toDataURL("image/png");
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. VR FLOATING 3D INFO CARD CANVAS (Used inside VR headsets)
+    // ---------------------------------------------------------------------
+    const vrCardCanvas = document.createElement("canvas");
+    vrCardCanvas.width = 1024;
+    vrCardCanvas.height = 588;
+    const vrCardTexture = new THREE.CanvasTexture(vrCardCanvas);
+    vrCardTexture.colorSpace = THREE.SRGBColorSpace;
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      let currentY = y;
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + " ";
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          ctx.fillText(line.trim(), x, currentY);
+          line = words[i] + " ";
+          currentY += lineHeight;
+        } else {
+          line = test;
+        }
+      }
+      ctx.fillText(line.trim(), x, currentY);
+    }
+
+    function updateVrCardCanvas(body) {
+      const ctx = vrCardCanvas.getContext("2d");
+      const w = vrCardCanvas.width;
+      const h = vrCardCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      drawRoundedRect(ctx, 20, 20, w - 40, h - 72, 36);
+      ctx.fillStyle = "rgba(8, 13, 32, 0.95)";
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = body.accent;
+      ctx.stroke();
+
+      // Pointer triangle underneath card
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 26, h - 52);
+      ctx.lineTo(w / 2 + 26, h - 52);
+      ctx.lineTo(w / 2, h - 10);
+      ctx.closePath();
+      ctx.fillStyle = body.accent;
+      ctx.fill();
+
+      // Planet swatch & title
+      ctx.beginPath();
+      ctx.arc(96, 104, 34, 0, Math.PI * 2);
+      ctx.fillStyle = body.color;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = body.accent;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 58px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(body.name, 154, 114);
+
+      ctx.fillStyle = body.accent;
+      ctx.font = "600 22px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(body.orderLabel.toUpperCase(), 156, 146);
+
+      // 4 Stat boxes
+      const stats = [
+        { label: "GRAVITY", value: body.gravity, x: 56, y: 182 },
+        { label: "AVG TEMP", value: body.temperature, x: 522, y: 182 },
+        { label: "DISTANCE", value: body.distance, x: 56, y: 292 },
+        { label: "MOONS", value: body.moonsText, x: 522, y: 292 }
+      ];
+      stats.forEach((s) => {
+        drawRoundedRect(ctx, s.x, s.y, 446, 94, 18);
+        ctx.fillStyle = "rgba(34, 52, 102, 0.72)";
+        ctx.fill();
+        ctx.fillStyle = "#9bb8ff";
+        ctx.font = "700 20px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(s.label, s.x + 24, s.y + 34);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 34px 'Segoe UI', Arial, sans-serif";
+        ctx.fillText(s.value, s.x + 24, s.y + 74);
+      });
+
+      // Fun Fact
+      ctx.fillStyle = body.accent;
+      ctx.font = "700 22px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("FUN FACT", 62, 434);
+      ctx.fillStyle = "#eef3ff";
+      ctx.font = "normal 28px 'Segoe UI', Arial, sans-serif";
+      wrapText(ctx, body.fact, 62, 474, w - 124, 36);
+
+      vrCardTexture.needsUpdate = true;
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. MAIN APP SETUP (3D SCENE + UI + FLASHCARDS + QUIZ)
+    // ---------------------------------------------------------------------
+    document.addEventListener("DOMContentLoaded", () => {
+      // Scene elements
+      const scene = document.getElementById("solar-scene");
+      const solarContainer = document.getElementById("solar-system");
+      const vrInfoCard = document.getElementById("vr-info-card");
+      const vrInfoPlane = document.getElementById("vr-info-card-plane");
+      const cameraRig = document.getElementById("camera-rig");
+      const mainCamera = document.getElementById("main-camera");
+      const sceneCursor = document.getElementById("scene-cursor");
+      const vrReticle = document.getElementById("vr-reticle");
+
+      // Desktop UI elements
+      const topBadge = document.getElementById("top-badge");
+      const controlBar = document.getElementById("control-bar");
+      const infoPanel = document.getElementById("info-panel");
+      const infoSoundBtn = document.getElementById("info-sound-btn");
+      const infoCloseBtn = document.getElementById("info-close-btn");
+      const labelsLayer = document.getElementById("planet-labels-layer");
+      const toggleAllBtn = document.getElementById("toggle-all-btn");
+      const speedSlider = document.getElementById("speed-slider");
+      const speedReadout = document.getElementById("speed-readout");
+      const soundToggleBtn = document.getElementById("sound-toggle-btn");
+      const resetBtn = document.getElementById("reset-view-btn");
+
+      // Mode buttons & overlays
+      const modeExploreBtn = document.getElementById("mode-explore-btn");
+      const modeFlashcardsBtn = document.getElementById("mode-flashcards-btn");
+      const modeQuizBtn = document.getElementById("mode-quiz-btn");
+      const flashcardsOverlay = document.getElementById("flashcards-overlay");
+      const quizOverlay = document.getElementById("quiz-overlay");
+
+      const bodyEntities = new Map();
+      let activeId = null;
+      let pinned = false;
+      let inVR = false;
+      let pointerDownPos = { x: 0, y: 0 };
+
+      // Ensure the VR 3D card ALWAYS draws on top of every planet & the Sun!
+      function configureVrCardMaterial() {
+        const mesh = vrInfoPlane.getObject3D("mesh");
+        if (mesh && mesh.material) {
+          mesh.material.map = vrCardTexture;
+          mesh.material.depthTest = false;
+          mesh.material.depthWrite = false;
+          mesh.material.transparent = true;
+          mesh.material.needsUpdate = true;
+          mesh.renderOrder = 999; // Highest draw priority so nothing can hide it
+        }
+      }
+      vrInfoPlane.addEventListener("object3dset", configureVrCardMaterial);
+      if (vrInfoPlane.getObject3D("mesh")) configureVrCardMaterial();
+
+      // Give the camera a welcoming overview angle on load
+      function resetCameraView() {
+        cameraRig.setAttribute("position", "0 16.5 34.5");
+        const lc = mainCamera.components["look-controls"];
+        if (lc) {
+          if (lc.pitchObject) lc.pitchObject.rotation.x = THREE.MathUtils.degToRad(-24);
+          if (lc.yawObject) lc.yawObject.rotation.y = 0;
+        }
+      }
+
+      scene.addEventListener("loaded", () => setTimeout(resetCameraView, 60));
+      resetBtn.addEventListener("click", resetCameraView);
+
+      // Update the desktop/mobile HTML info panel
+      function fillHtmlInfoPanel(body) {
+        const swatch = document.getElementById("info-swatch");
+        swatch.style.background = `radial-gradient(circle at 32% 32%, ${body.accent}, ${body.color})`;
+        swatch.style.boxShadow = `0 0 22px ${body.accent}88`;
+        document.getElementById("info-name").textContent = body.name;
+        document.getElementById("info-subtitle").textContent = body.orderLabel;
+        document.getElementById("info-gravity").textContent = body.gravity;
+        document.getElementById("info-temp").textContent = body.temperature;
+        document.getElementById("info-distance").textContent = body.distance;
+        document.getElementById("info-moons").textContent = body.moonsText;
+        document.getElementById("info-fact").textContent = body.fact;
+      }
+
+      // Show/hide the subtle highlight glow halo, pulsing ring, & VR text label
+      function setBodyHighlight(entry, isHighlighted, hideLabelForVrCard) {
+        if (!entry) return;
+        entry.halo.setAttribute("visible", isHighlighted ? "true" : "false");
+        entry.pulseRingWrap.setAttribute("visible", isHighlighted ? "true" : "false");
+        if (entry.vrLabel) {
+          entry.vrLabel.setAttribute("visible", inVR && !hideLabelForVrCard ? "true" : "false");
+        }
+      }
+
+      // Pause a planet & show its info card (HTML on desktop, always-on-top 3D card in VR)
+      function showInfoFor(body, shouldPin) {
+        if (solarState.activeMode !== "explore" && !inVR) return;
+
+        // Resume previously focused body if switching to a new one
+        if (activeId && activeId !== body.id) {
+          const prev = bodyEntities.get(activeId);
+          if (prev) {
+            if (prev.orbitEl.components["planet-orbit"]) {
+              prev.orbitEl.components["planet-orbit"].paused = false;
+            }
+            setBodyHighlight(prev, false, false);
+          }
+        }
+
+        activeId = body.id;
+        if (shouldPin) pinned = true;
+
+        const entry = bodyEntities.get(body.id);
+        if (!entry) return;
+
+        if (entry.orbitEl.components["planet-orbit"]) {
+          entry.orbitEl.components["planet-orbit"].paused = true;
+        }
+        setBodyHighlight(entry, true, inVR);
+
+        if (inVR) {
+          // VR Headset: render floating always-on-top 3D card right above the planet
+          infoPanel.classList.remove("visible");
+          updateVrCardCanvas(body);
+          configureVrCardMaterial();
+
+          const planetPos = new THREE.Vector3();
+          const camPos = new THREE.Vector3();
+          entry.orbitEl.object3D.getWorldPosition(planetPos);
+          if (scene.camera) scene.camera.getWorldPosition(camPos);
+
+          const dist = camPos.distanceTo(planetPos);
+          const scale = THREE.MathUtils.clamp(dist / 26, 0.8, 1.6);
+          vrInfoCard.setAttribute("scale", `${scale} ${scale} ${scale}`);
+          vrInfoCard.object3D.position.set(planetPos.x, planetPos.y + body.radius + 1.9 * scale + 0.8, planetPos.z);
+          vrInfoCard.setAttribute("visible", "true");
+        } else {
+          // Desktop / Mobile: crisp always-on-top HTML overlay panel
+          vrInfoCard.setAttribute("visible", "false");
+          fillHtmlInfoPanel(body);
+          infoPanel.classList.add("visible");
+        }
+      }
+
+      // Hide info card & resume the focused body's orbit
+      function hideInfo() {
+        if (activeId) {
+          const entry = bodyEntities.get(activeId);
+          if (entry) {
+            if (entry.orbitEl.components["planet-orbit"]) {
+              entry.orbitEl.components["planet-orbit"].paused = false;
+            }
+            setBodyHighlight(entry, false, false);
+          }
+        }
+        activeId = null;
+        pinned = false;
+        infoPanel.classList.remove("visible");
+        vrInfoCard.setAttribute("visible", "false");
+      }
+
+      infoCloseBtn.addEventListener("click", hideInfo);
+
+      // Replay this planet's unique space sound (auto-enables Sound if it was Off!)
+      infoSoundBtn.addEventListener("click", () => {
+        if (!activeId) return;
+        const entry = bodyEntities.get(activeId);
+        if (!entry) return;
+        if (!SpaceAudio.enabled) {
+          const ok = SpaceAudio.enable();
+          if (ok) {
+            soundToggleBtn.innerHTML = "&#128266; Sound: On";
+            soundToggleBtn.classList.add("sound-on");
+          }
+        }
+        SpaceAudio.playPlanetChime(entry.body, true);
+      });
+
+      // -------------------------------------------------------------------
+      // BUILD THE 3D SUN, ORBIT RINGS, ALL 8 PLANETS, RINGS, & EARTH'S MOON
+      // -------------------------------------------------------------------
+      CELESTIAL_BODIES.forEach((body) => {
+        if (!body.isSun) {
+          const orbitRing = document.createElement("a-torus");
+          orbitRing.setAttribute("radius", body.orbitRadius);
+          orbitRing.setAttribute("radius-tubular", "0.032");
+          orbitRing.setAttribute("segments-tubular", "128");
+          orbitRing.setAttribute("segments-radial", "8");
+          orbitRing.setAttribute("rotation", "90 0 0");
+          orbitRing.setAttribute("material", "color: #93b4ff; shader: flat; transparent: true; opacity: 0.24");
+          solarContainer.appendChild(orbitRing);
+        }
+
+        const orbitEl = document.createElement("a-entity");
+        orbitEl.setAttribute("id", `body-${body.id}`);
+        orbitEl.setAttribute("planet-orbit", {
+          orbitRadius: body.orbitRadius,
+          orbitSpeed: body.orbitSpeed,
+          spinSpeed: body.spinSpeed,
+          startAngle: body.startAngle || 0
+        });
+
+        const tiltEl = document.createElement("a-entity");
+        tiltEl.setAttribute("rotation", `0 0 ${body.tilt || 0}`);
+
+        const sphere = document.createElement("a-sphere");
+        sphere.classList.add("spin-target");
+        sphere.setAttribute("radius", body.radius);
+        sphere.setAttribute("segments-width", "40");
+        sphere.setAttribute("segments-height", "28");
+
+        const texUrl = createPlanetTexture(body);
+        if (body.isSun) {
+          sphere.setAttribute("material", {
+            shader: "flat",
+            src: texUrl,
+            color: "#ffffff"
+          });
+          [
+            { r: body.radius * 1.18, color: "#ffae1a", opacity: 0.38 },
+            { r: body.radius * 1.44, color: "#ff7a00", opacity: 0.16 }
+          ].forEach((g) => {
+            const glow = document.createElement("a-sphere");
+            glow.setAttribute("radius", g.r);
+            glow.setAttribute("material", `shader: flat; color: ${g.color}; transparent: true; opacity: ${g.opacity}; depthWrite: false; side: back`);
+            orbitEl.appendChild(glow);
+          });
+        } else {
+          // Use vibrant emissive tint + native A-Frame texture so every planet pops in dark space!
+          sphere.setAttribute("material", {
+            src: texUrl,
+            color: "#ffffff",
+            emissive: body.emissive,
+            emissiveIntensity: 0.36,
+            roughness: 0.65,
+            metalness: 0.04
+          });
+        }
+
+        tiltEl.appendChild(sphere);
+
+        // Add Saturn's multi-band rings and Uranus's subtle tilted ring inside tiltEl
+        if (body.rings) {
+          const ringGroup = document.createElement("a-entity");
+          ringGroup.setAttribute("rotation", "90 0 0");
+          if (body.rings.multiBand) {
+            [
+              { inner: 1.32, outer: 1.62, color: "#cbb585", opacity: 0.65 },
+              { inner: 1.65, outer: 1.98, color: "#f0ddb0", opacity: 0.90 },
+              { inner: 2.04, outer: 2.30, color: "#b89f72", opacity: 0.58 }
+            ].forEach((b) => {
+              const r = document.createElement("a-ring");
+              r.setAttribute("radius-inner", b.inner);
+              r.setAttribute("radius-outer", b.outer);
+              r.setAttribute("segments-theta", "72");
+              r.setAttribute("material", `color: ${b.color}; shader: flat; side: double; transparent: true; opacity: ${b.opacity}`);
+              ringGroup.appendChild(r);
+            });
+          } else {
+            const r = document.createElement("a-ring");
+            r.setAttribute("radius-inner", body.rings.inner);
+            r.setAttribute("radius-outer", body.rings.outer);
+            r.setAttribute("segments-theta", "72");
+            r.setAttribute("material", `color: ${body.rings.color}; shader: flat; side: double; transparent: true; opacity: ${body.rings.opacity}`);
+            ringGroup.appendChild(r);
+          }
+          tiltEl.appendChild(ringGroup);
+        }
+
+        orbitEl.appendChild(tiltEl);
+
+        // Earth's orbiting Moon (follows global Pause All & Speed Slider!)
+        if (body.hasMoon) {
+          const moonPivot = document.createElement("a-entity");
+          moonPivot.setAttribute("moon-orbit", "speed: 60");
+          const moon = document.createElement("a-sphere");
+          moon.setAttribute("position", "1.02 0.14 0");
+          moon.setAttribute("radius", "0.14");
+          moon.setAttribute("material", "color: #d8dee8; roughness: 0.9");
+          moonPivot.appendChild(moon);
+          orbitEl.appendChild(moonPivot);
+        }
+
+        // Subtle selection halo tinted to match this planet's vibrant color!
+        const halo = document.createElement("a-sphere");
+        halo.setAttribute("radius", body.radius * 1.3);
+        halo.setAttribute("material", `shader: flat; color: ${body.color}; transparent: true; opacity: 0.28; depthWrite: false; side: back`);
+        halo.setAttribute("animation", "property: material.opacity; from: 0.18; to: 0.38; dir: alternate; loop: true; dur: 900; easing: easeInOutSine");
+        halo.setAttribute("visible", "false");
+        orbitEl.appendChild(halo);
+
+        // Pulsing camera-facing glow ring matched to this planet's color
+        const ringBase = body.rings && body.rings.multiBand ? 2.42 : body.radius * 1.48;
+        const pulseRingWrap = document.createElement("a-entity");
+        pulseRingWrap.setAttribute("face-camera", "");
+        pulseRingWrap.setAttribute("visible", "false");
+
+        const pulseRing = document.createElement("a-ring");
+        pulseRing.setAttribute("radius-inner", ringBase);
+        pulseRing.setAttribute("radius-outer", ringBase + (body.isSun ? 0.2 : 0.12));
+        pulseRing.setAttribute("segments-theta", "64");
+        pulseRing.setAttribute("material", `shader: flat; color: ${body.accent}; transparent: true; opacity: 0.88; side: double; depthWrite: false`);
+        pulseRing.setAttribute("animation__scale", "property: scale; from: 1 1 1; to: 1.16 1.16 1.16; dir: alternate; loop: true; dur: 750; easing: easeInOutSine");
+        pulseRing.setAttribute("animation__fade", "property: material.opacity; from: 0.5; to: 0.98; dir: alternate; loop: true; dur: 750; easing: easeInOutSine");
+        pulseRingWrap.appendChild(pulseRing);
+        orbitEl.appendChild(pulseRingWrap);
+
+        // Crisp transparent name label (HTML overlay on desktop/mobile — NO white boxes!)
+        const htmlLabel = document.createElement("div");
+        htmlLabel.className = "planet-label" + (body.isSun ? " sun-label" : "");
+        htmlLabel.textContent = body.label;
+        labelsLayer.appendChild(htmlLabel);
+
+        // Pure transparent <a-text> label used ONLY inside VR headsets (NO background plane!)
+        const labelY = body.isSun ? body.radius + 1.05 : body.radius + (body.rings && body.rings.multiBand ? 1.0 : 0.65);
+        const vrLabel = document.createElement("a-text");
+        vrLabel.setAttribute("value", body.label);
+        vrLabel.setAttribute("align", "center");
+        vrLabel.setAttribute("anchor", "center");
+        vrLabel.setAttribute("color", "#FFFFFF");
+        vrLabel.setAttribute("width", body.isSun ? "11" : "8");
+        vrLabel.setAttribute("position", `0 ${labelY} 0`);
+        vrLabel.setAttribute("face-camera", "");
+        vrLabel.setAttribute("visible", "false");
+        orbitEl.appendChild(vrLabel);
+
+        // Invisible slightly larger hitbox wrapper for easy clicking & VR gazing
+        // (Sized carefully so neighboring planets' hitboxes never overlap!)
+        const hitRadius = body.isSun ? body.radius * 1.1 : Math.max(body.radius * 1.24, 0.78);
+        const hitSphere = document.createElement("a-sphere");
+        hitSphere.classList.add("clickable");
+        hitSphere.setAttribute("radius", hitRadius);
+        hitSphere.setAttribute("material", "transparent: true; opacity: 0; depthWrite: false");
+        orbitEl.appendChild(hitSphere);
+
+        hitSphere.addEventListener("mouseenter", () => {
+          document.body.style.cursor = "pointer";
+          if (!pinned || activeId === body.id) {
+            if (solarState.activeMode === "explore" || inVR) {
+              SpaceAudio.playPlanetChime(body, false);
+            }
+            showInfoFor(body, false);
+          }
+        });
+
+        hitSphere.addEventListener("mouseleave", () => {
+          document.body.style.cursor = "default";
+          if (!pinned && activeId === body.id) {
+            hideInfo();
+          }
+        });
+
+        hitSphere.addEventListener("click", (evt) => {
+          evt.stopPropagation();
+          SpaceAudio.playPlanetChime(body, true);
+          if (pinned && activeId === body.id) {
+            hideInfo();
+          } else {
+            showInfoFor(body, true);
+          }
+        });
+
+        solarContainer.appendChild(orbitEl);
+        bodyEntities.set(body.id, { body, orbitEl, halo, pulseRingWrap, htmlLabel, vrLabel, labelY, hitSphere });
+      });
+
+      // Project each planet's 3D position onto the 2D screen for crisp transparent HTML labels
+      const projVec = new THREE.Vector3();
+      function updateProjectedLabels() {
+        const showLabels = !inVR && solarState.activeMode === "explore" && scene.camera;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        bodyEntities.forEach((entry) => {
+          if (!showLabels) {
+            entry.htmlLabel.style.opacity = "0";
+            return;
+          }
+          entry.orbitEl.object3D.getWorldPosition(projVec);
+          projVec.y += entry.labelY;
+          projVec.project(scene.camera);
+
+          // Hide if behind the camera or off-screen
+          if (projVec.z < -1 || projVec.z > 1) {
+            entry.htmlLabel.style.opacity = "0";
+            return;
+          }
+          const x = (projVec.x * 0.5 + 0.5) * w;
+          const y = (-projVec.y * 0.5 + 0.5) * h;
+          if (x < -40 || x > w + 40 || y < -20 || y > h + 20) {
+            entry.htmlLabel.style.opacity = "0";
+            return;
+          }
+          entry.htmlLabel.style.opacity = "1";
+          entry.htmlLabel.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+        });
+        requestAnimationFrame(updateProjectedLabels);
+      }
+      requestAnimationFrame(updateProjectedLabels);
+
+      // Clicking empty space (not dragging, not clicking UI) closes card & resumes orbiting
+      scene.addEventListener("pointerdown", (e) => {
+        pointerDownPos.x = e.clientX;
+        pointerDownPos.y = e.clientY;
+      });
+
+      scene.addEventListener("pointerup", (e) => {
+        if (e.button !== 0) return;
+        const t = e.target;
+        if (
+          controlBar.contains(t) ||
+          infoPanel.contains(t) ||
+          topBadge.contains(t) ||
+          flashcardsOverlay.contains(t) ||
+          quizOverlay.contains(t) ||
+          (t.closest && t.closest(".a-enter-vr"))
+        ) {
+          return;
+        }
+        const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moved > 6) return;
+        const rc = sceneCursor.components.raycaster;
+        if (!rc || rc.intersections.length === 0) {
+          hideInfo();
+        }
+      });
+
+      // VR Reticle fuse animation & automatic cursor mode switching
+      sceneCursor.addEventListener("fusing", () => {
+        if (!inVR) return;
+        vrReticle.setAttribute("animation", "property: scale; from: 1 1 1; to: 0.45 0.45 0.45; dur: 900; easing: linear");
+      });
+      const resetVrReticle = () => {
+        vrReticle.removeAttribute("animation");
+        vrReticle.setAttribute("scale", "1 1 1");
+      };
+      sceneCursor.addEventListener("mouseleave", resetVrReticle);
+      sceneCursor.addEventListener("click", resetVrReticle);
+
+      scene.addEventListener("enter-vr", () => {
+        inVR = true;
+        topBadge.style.display = "none";
+        controlBar.style.display = "none";
+        labelsLayer.style.display = "none";
+        infoPanel.classList.remove("visible");
+        flashcardsOverlay.classList.remove("open");
+        quizOverlay.classList.remove("open");
+        vrReticle.setAttribute("visible", "true");
+        bodyEntities.forEach((entry) => entry.vrLabel.setAttribute("visible", "true"));
+        sceneCursor.setAttribute("cursor", "rayOrigin: entity; fuse: true; fuseTimeout: 900");
+      });
+
+      scene.addEventListener("exit-vr", () => {
+        inVR = false;
+        topBadge.style.display = "";
+        controlBar.style.display = "";
+        labelsLayer.style.display = "";
+        vrReticle.setAttribute("visible", "false");
+        vrInfoCard.setAttribute("visible", "false");
+        bodyEntities.forEach((entry) => entry.vrLabel.setAttribute("visible", "false"));
+        resetVrReticle();
+        sceneCursor.setAttribute("cursor", "rayOrigin: mouse; fuse: false");
+        if (activeId) {
+          const entry = bodyEntities.get(activeId);
+          setBodyHighlight(entry, true, false);
+          if (entry && solarState.activeMode === "explore") {
+            fillHtmlInfoPanel(entry.body);
+            infoPanel.classList.add("visible");
+          }
+        }
+        if (solarState.activeMode === "flashcards") flashcardsOverlay.classList.add("open");
+        if (solarState.activeMode === "quiz") quizOverlay.classList.add("open");
+      });
+
+      // -------------------------------------------------------------------
+      // CONTROL BAR: Pause/Resume All & Orbit Speed Slider
+      // -------------------------------------------------------------------
+      toggleAllBtn.addEventListener("click", () => {
+        solarState.allPaused = !solarState.allPaused;
+        if (solarState.allPaused) {
+          toggleAllBtn.innerHTML = "&#9654; Resume All";
+          toggleAllBtn.classList.add("paused");
+        } else {
+          toggleAllBtn.innerHTML = "&#10074;&#10074; Pause";
+          toggleAllBtn.classList.remove("paused");
+        }
+      });
+
+      speedSlider.addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        solarState.speedMultiplier = val;
+        speedReadout.textContent = `${val.toFixed(1)}x`;
+      });
+
+      // Sound: Off / On button (starts Off to obey browser autoplay rules)
+      soundToggleBtn.addEventListener("click", () => {
+        const isOn = SpaceAudio.toggle();
+        if (isOn) {
+          soundToggleBtn.innerHTML = "&#128266; Sound: On";
+          soundToggleBtn.classList.add("sound-on");
+        } else {
+          soundToggleBtn.innerHTML = "&#128263; Sound: Off";
+          soundToggleBtn.classList.remove("sound-on");
+        }
+      });
+
+      // -------------------------------------------------------------------
+      // MODE SWITCHER: [Explore] [Flashcards] [Quiz]
+      // -------------------------------------------------------------------
+      function setMode(mode) {
+        if (solarState.activeMode !== mode) {
+          SpaceAudio.playWhoosh();
+        }
+        solarState.activeMode = mode;
+
+        modeExploreBtn.classList.toggle("active-mode", mode === "explore");
+        modeFlashcardsBtn.classList.toggle("active-mode", mode === "flashcards");
+        modeQuizBtn.classList.toggle("active-mode", mode === "quiz");
+
+        flashcardsOverlay.classList.toggle("open", mode === "flashcards");
+        quizOverlay.classList.toggle("open", mode === "quiz");
+
+        if (mode !== "explore") {
+          hideInfo();
+        }
+        if (mode === "flashcards") {
+          renderFlashcard();
+        }
+        if (mode === "quiz" && quizQuestions.length === 0) {
+          startQuiz();
+        }
+      }
+
+      modeExploreBtn.addEventListener("click", () => setMode("explore"));
+      modeFlashcardsBtn.addEventListener("click", () => setMode("flashcards"));
+      modeQuizBtn.addEventListener("click", () => setMode("quiz"));
+
+      // -------------------------------------------------------------------
+      // 6. INTERACTIVE FLASHCARDS MODE (Powered by CELESTIAL_BODIES)
+      // -------------------------------------------------------------------
+      let fcDeck = [...CELESTIAL_BODIES];
+      let fcIndex = 0;
+      let fcFlipped = false;
+
+      const fcInner = document.getElementById("fc-inner");
+      const fcCounter = document.getElementById("fc-counter");
+
+      function renderFlashcard() {
+        const card = fcDeck[fcIndex];
+        fcCounter.textContent = `Card ${fcIndex + 1} / ${fcDeck.length}`;
+
+        const swatch = document.getElementById("fc-front-swatch");
+        swatch.style.background = `radial-gradient(circle at 32% 32%, ${card.accent}, ${card.color})`;
+        swatch.style.boxShadow = `0 0 28px ${card.accent}88`;
+
+        document.getElementById("fc-front-name").textContent = card.name;
+        document.getElementById("fc-front-clue").textContent = card.clue;
+
+        document.getElementById("fc-back-dot").style.background = card.color;
+        document.getElementById("fc-back-name").textContent = card.name;
+        document.getElementById("fc-back-gravity").textContent = card.gravity;
+        document.getElementById("fc-back-temp").textContent = card.temperature;
+        document.getElementById("fc-back-distance").textContent = card.distance;
+        document.getElementById("fc-back-moons").textContent = card.moonsText;
+        document.getElementById("fc-back-fact").textContent = card.fact;
+
+        fcInner.classList.toggle("flipped", fcFlipped);
+      }
+
+      function flipFlashcard() {
+        fcFlipped = !fcFlipped;
+        fcInner.classList.toggle("flipped", fcFlipped);
+        SpaceAudio.playWhoosh();
+      }
+
+      function moveFlashcard(step) {
+        fcFlipped = false;
+        fcIndex = (fcIndex + step + fcDeck.length) % fcDeck.length;
+        renderFlashcard();
+        SpaceAudio.playWhoosh();
+      }
+
+      function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      document.getElementById("fc-stage").addEventListener("click", flipFlashcard);
+      document.getElementById("fc-flip-btn").addEventListener("click", flipFlashcard);
+      document.getElementById("fc-prev-btn").addEventListener("click", () => moveFlashcard(-1));
+      document.getElementById("fc-next-btn").addEventListener("click", () => moveFlashcard(1));
+      document.getElementById("fc-shuffle-btn").addEventListener("click", () => {
+        fcDeck = shuffleArray(fcDeck);
+        fcIndex = 0;
+        fcFlipped = false;
+        renderFlashcard();
+        SpaceAudio.playWhoosh();
+      });
+
+      // -------------------------------------------------------------------
+      // 7. INTERACTIVE QUIZ MODE (8 Questions Built from CELESTIAL_BODIES)
+      // -------------------------------------------------------------------
+      let quizQuestions = [];
+      let quizIndex = 0;
+      let quizScore = 0;
+      let quizAnswered = false;
+
+      const quizScorePill = document.getElementById("quiz-score-pill");
+      const quizProgressPill = document.getElementById("quiz-progress-pill");
+      const quizPlayArea = document.getElementById("quiz-play-area");
+      const quizResults = document.getElementById("quiz-results");
+      const quizQuestionEl = document.getElementById("quiz-question");
+      const quizOptionsEl = document.getElementById("quiz-options");
+      const quizFeedbackEl = document.getElementById("quiz-feedback");
+      const quizNextBtn = document.getElementById("quiz-next-btn");
+
+      function buildQuizQuestions() {
+        const mercury = getBody("mercury");
+        const venus = getBody("venus");
+        const mars = getBody("mars");
+        const jupiter = getBody("jupiter");
+        const saturn = getBody("saturn");
+        const uranus = getBody("uranus");
+        const neptune = getBody("neptune");
+
+        const raw = [
+          {
+            question: `Which planet is the ${mars.orderNumber}th planet from the Sun?`,
+            options: ["Venus", "Mars", "Jupiter", "Mercury"],
+            answer: "Mars",
+            explain: `Mars orbits at ${mars.distance}, making it the ${mars.orderNumber}th planet from the Sun.`
+          },
+          {
+            question: `Which planet has the strongest gravity (${jupiter.gravity})?`,
+            options: ["Saturn", "Earth", "Jupiter", "Neptune"],
+            answer: "Jupiter",
+            explain: `Because Jupiter is the largest planet, its gravity is a whopping ${jupiter.gravity}!`
+          },
+          {
+            question: `Which planet is the hottest in our solar system at ${venus.temperature}?`,
+            options: ["Mercury", "Venus", "Mars", "Jupiter"],
+            answer: "Venus",
+            explain: `Venus's thick atmosphere traps heat so well that it averages ${venus.temperature}—hotter than Mercury!`
+          },
+          {
+            question: "Which planet has the brightest, widest rings made of ice and rock?",
+            options: ["Uranus", "Jupiter", "Saturn", "Neptune"],
+            answer: "Saturn",
+            explain: saturn.fact
+          },
+          {
+            question: `Which planet has the most moons in our solar system (${saturn.moons} confirmed)?`,
+            options: ["Earth", "Mars", "Jupiter", "Saturn"],
+            answer: "Saturn",
+            explain: `Saturn leads the solar system with ${saturn.moons} moons, ahead of Jupiter's ${jupiter.moons}!`
+          },
+          {
+            question: `Which icy planet is the coldest on average at ${neptune.temperature}?`,
+            options: ["Uranus", "Neptune", "Saturn", "Mercury"],
+            answer: "Neptune",
+            explain: `At ${neptune.distance} from the Sun, Neptune drops to an average of ${neptune.temperature}.`
+          },
+          {
+            question: "Which icy blue planet spins sideways, almost like a rolling ball?",
+            options: ["Neptune", "Uranus", "Venus", "Earth"],
+            answer: "Uranus",
+            explain: uranus.fact
+          },
+          {
+            question: "On which planet does one full year last only 88 Earth days?",
+            options: ["Mercury", "Venus", "Mars", "Earth"],
+            answer: "Mercury",
+            explain: `Mercury is only ${mercury.distance} from the Sun, so it zips around its orbit super fast.`
+          }
+        ];
+
+        // Shuffle question order AND each question's answer choices
+        return shuffleArray(raw).map((q) => ({
+          ...q,
+          options: shuffleArray(q.options)
+        }));
+      }
+
+      function startQuiz() {
+        quizQuestions = buildQuizQuestions();
+        quizIndex = 0;
+        quizScore = 0;
+        quizAnswered = false;
+        quizPlayArea.style.display = "block";
+        quizResults.classList.remove("show");
+        renderQuizQuestion();
+      }
+
+      function renderQuizQuestion() {
+        const q = quizQuestions[quizIndex];
+        quizAnswered = false;
+        quizScorePill.textContent = `Score: ${quizScore} / ${quizQuestions.length}`;
+        quizProgressPill.textContent = `Q ${quizIndex + 1} / ${quizQuestions.length}`;
+        quizQuestionEl.textContent = q.question;
+        quizFeedbackEl.className = "";
+        quizFeedbackEl.textContent = "";
+        quizNextBtn.style.display = "none";
+        quizNextBtn.textContent =
+          quizIndex === quizQuestions.length - 1 ? "See Results →" : "Next Question →";
+
+        quizOptionsEl.innerHTML = "";
+        q.options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quiz-opt";
+          btn.textContent = opt;
+          btn.addEventListener("click", () => handleQuizAnswer(btn, opt, q));
+          quizOptionsEl.appendChild(btn);
+        });
+      }
+
+      function handleQuizAnswer(clickedBtn, choice, q) {
+        if (quizAnswered) return;
+        quizAnswered = true;
+
+        const isCorrect = choice === q.answer;
+        if (isCorrect) {
+          quizScore++;
+          SpaceAudio.playCorrect();
+        } else {
+          SpaceAudio.playWrong();
+        }
+
+        quizScorePill.textContent = `Score: ${quizScore} / ${quizQuestions.length}`;
+
+        Array.from(quizOptionsEl.children).forEach((btn) => {
+          btn.disabled = true;
+          if (btn.textContent === q.answer) {
+            btn.classList.add("correct");
+          } else if (btn === clickedBtn && !isCorrect) {
+            btn.classList.add("wrong");
+          } else {
+            btn.classList.add("dimmed");
+          }
+        });
+
+        quizFeedbackEl.textContent = (isCorrect ? "Awesome! " : `Not quite — the answer is ${q.answer}. `) + q.explain;
+        quizFeedbackEl.className = `show ${isCorrect ? "good" : "bad"}`;
+        quizNextBtn.style.display = "inline-block";
+      }
+
+      function showQuizResults() {
+        quizPlayArea.style.display = "none";
+        quizResults.classList.add("show");
+        const total = quizQuestions.length;
+
+        let grade = "B";
+        let msg = "Nice work! Try flipping through the Flashcards and play again to reach 8 / 8.";
+        if (quizScore === total) {
+          grade = "A+";
+          msg = "Perfect score! You're a true Solar System Explorer!";
+        } else if (quizScore >= 6) {
+          grade = "A";
+          msg = "Stellar job! You really know your way around the planets.";
+        } else if (quizScore <= 3) {
+          grade = "C+";
+          msg = "Great start! Click around the 3D planets or study the Flashcards to boost your score.";
+        }
+
+        document.getElementById("quiz-grade-badge").textContent = grade;
+        document.getElementById("quiz-final-score").textContent = `You scored ${quizScore} / ${total}!`;
+        document.getElementById("quiz-final-message").textContent = msg;
+      }
+
+      quizNextBtn.addEventListener("click", () => {
+        if (quizIndex < quizQuestions.length - 1) {
+          quizIndex++;
+          renderQuizQuestion();
+        } else {
+          showQuizResults();
+        }
+      });
+
+      document.getElementById("quiz-replay-btn").addEventListener("click", startQuiz);
+      document.getElementById("quiz-explore-btn").addEventListener("click", () => setMode("explore"));
+
+      // Helpful keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "r" || e.key === "R") {
+          if (solarState.activeMode === "explore") resetCameraView();
+        } else if (e.key === "Escape") {
+          if (solarState.activeMode !== "explore") setMode("explore");
+          else hideInfo();
+        } else if (solarState.activeMode === "flashcards") {
+          if (e.key === " ") {
+            e.preventDefault();
+            flipFlashcard();
+          } else if (e.key === "ArrowRight") {
+            moveFlashcard(1);
+          } else if (e.key === "ArrowLeft") {
+            moveFlashcard(-1);
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
